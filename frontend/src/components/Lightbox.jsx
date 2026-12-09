@@ -1,5 +1,5 @@
 import { useCallback, useEffect } from 'react';
-import { imageSrc, instagramEmbed } from '../lib/media';
+import { embedFor, fallbackTo, imageSrc, isExternal, posterFor, PROVIDER_NAMES } from '../lib/media';
 
 export const Lightbox = ({ items, index, tone, onClose, onIndex }) => {
   const item = items[index];
@@ -22,15 +22,31 @@ export const Lightbox = ({ items, index, tone, onClose, onIndex }) => {
   }, [go, onClose]);
 
   if (!item) return null;
-  const embed = item.type === 'instagram' ? instagramEmbed(item.src) : null;
+  const external = isExternal(item);
+  const embed = external ? embedFor(item) : null;
+  const provider = PROVIDER_NAMES[item.type];
+  const wide = item.type === 'youtube' || (item.type === 'facebook' && (item.ratio || 1) > 1.2);
 
   return (
     <div className="lightbox" role="dialog" aria-modal="true" aria-label={item.caption || 'Viewer'} onClick={onClose}>
       <div className="lightbox__stage" onClick={(e) => e.stopPropagation()}>
-        {item.type === 'video' && item.src && <video key={item.id} src={item.src} controls autoPlay playsInline />}
-        {embed && <iframe key={item.id} src={embed} title={item.caption || 'Instagram reel'} allow="autoplay; encrypted-media" loading="lazy" className="lightbox__embed" />}
-        {item.type === 'instagram' && !embed && (
-          <a className="lightbox__ig" href={item.src} target="_blank" rel="noreferrer">Watch “{item.caption || 'this reel'}” on Instagram ↗</a>
+        {item.type === 'video' && item.src && <video key={item.id} src={item.src} poster={item.poster || undefined} controls autoPlay playsInline />}
+        {embed && (
+          <iframe
+            key={item.id}
+            src={embed}
+            title={item.caption || `${provider} post`}
+            allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+            allowFullScreen
+            loading="lazy"
+            className={`lightbox__embed ${wide ? 'lightbox__embed--wide' : ''}`}
+          />
+        )}
+        {external && !embed && (
+          <a className="lightbox__ig" href={item.src} target="_blank" rel="noreferrer">
+            {posterFor(item) && <img src={posterFor(item)} alt="" onError={fallbackTo(item.id, tone, 1.5)} />}
+            <span>Watch “{item.caption || 'this post'}” on {provider} ↗</span>
+          </a>
         )}
         {item.type === 'image' && <img key={item.id} src={imageSrc(item, tone)} alt={item.caption || ''} />}
       </div>
@@ -38,7 +54,7 @@ export const Lightbox = ({ items, index, tone, onClose, onIndex }) => {
         <span className="lightbox__count">{String(index + 1).padStart(2, '0')} / {String(items.length).padStart(2, '0')}</span>
         <span className="lightbox__caption">
           {item.caption}
-          {item.type === 'instagram' && <a className="lightbox__iglink" href={item.src} target="_blank" rel="noreferrer">Open on Instagram ↗</a>}
+          {external && <a className="lightbox__iglink" href={item.src} target="_blank" rel="noreferrer">Open on {provider} ↗</a>}
         </span>
         <div className="lightbox__nav">
           <button type="button" onClick={() => go(-1)} aria-label="Previous">←</button>

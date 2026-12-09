@@ -1,11 +1,15 @@
 import { seed } from './seed';
 
 export const CDN_URL = (import.meta.env.VITE_CDN_URL || '').replace(/\/$/, '');
-export const API_URL = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+// The editor API runs as Vercel Functions on the same site, so it defaults to /api.
+export const API_URL = (import.meta.env.VITE_API_URL || '/api').replace(/\/$/, '');
 
-// With no API configured the editor runs in demo mode: password "demo",
-// uploads stay in the browser and publishing saves to localStorage.
-export const DEMO = !API_URL;
+// Preview mode is only for local testing and static previews (VITE_DEMO=1):
+// any username and password sign in, uploads stay in the browser and
+// publishing saves to localStorage. No real credential ships in the bundle.
+export const DEMO = import.meta.env.VITE_DEMO === '1';
+// A live build without the R2 address has nowhere to keep uploads, so login stays off.
+export const EDITOR_READY = DEMO || !!CDN_URL;
 
 const TOKEN_KEY = 'ss-admin-token';
 const DEMO_CONTENT_KEY = 'ss-demo-content';
@@ -44,27 +48,33 @@ const authed = async (path, options = {}) => {
   return res.json();
 };
 
-export const login = async (password) => {
+export const login = async (username, password) => {
+  if (!EDITOR_READY) throw new Error('The editor is not connected to its server yet. Set VITE_CDN_URL and the server settings in Vercel, then redeploy.');
+  if (!username.trim() || !password) throw new Error('Enter your username and password.');
   if (DEMO) {
-    if (password !== 'demo') throw new Error('Demo mode: the password is "demo".');
     setToken('demo');
     return;
   }
   const res = await fetch(`${API_URL}/auth/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ password }),
+    body: JSON.stringify({ username: username.trim(), password }),
   });
-  if (!res.ok) throw new Error(res.status === 429 ? 'Too many attempts. Wait a minute and try again.' : 'Incorrect password.');
+  if (!res.ok) {
+    const { error } = await res.json().catch(() => ({}));
+    if (res.status === 401) throw new Error('Incorrect username or password.');
+    if (res.status === 429) throw new Error('Too many attempts. Wait a minute and try again.');
+    throw new Error(error || `Sign-in failed (${res.status}).`);
+  }
   const { token } = await res.json();
   setToken(token);
 };
 
-/** Public: loads the published site.json from CloudFront, falling back to the seed. */
+/** Public: loads the published site.json from R2, falling back to the seed. */
 export const loadContent = async () => {
-  if (DEMO) {
+  if (DEMO || !CDN_URL) {
     try {
-      const saved = localStorage.getItem(DEMO_CONTENT_KEY);
+      const saved = DEMO && localStorage.getItem(DEMO_CONTENT_KEY);
       if (saved) return JSON.parse(saved);
     } catch { /* ignore */ }
     return seed;
@@ -94,7 +104,7 @@ export const resetDemoContent = () => {
   try { localStorage.removeItem(DEMO_CONTENT_KEY); } catch { /* ignore */ }
 };
 
-/** Uploads one file straight to S3 with a presigned URL; resolves to its CloudFront URL. */
+/** Uploads one file straight to R2 with a presigned URL; resolves to its public R2 URL. */
 export const uploadFile = async (file, category, onProgress) => {
   if (DEMO) {
     for (let p = 0; p <= 100; p += 25) { onProgress?.(p); await new Promise((r) => setTimeout(r, 60)); }

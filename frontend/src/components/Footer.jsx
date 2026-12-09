@@ -1,13 +1,14 @@
 import { useContent } from '../lib/content';
+import { fill } from '../lib/defaults';
 
 export const Footer = () => {
-  const { content } = useContent();
+  const { content, labels } = useContent();
   const p = content.profile;
   return (
     <footer className="footer" id="contact">
-      <p className="eyebrow">Say hello</p>
+      <p className="eyebrow">{labels.footerEyebrow}</p>
       <h2 className="footer__title">
-        Let’s go for<br /><em>a ride.</em>
+        {labels.footerTitle}<br /><em>{labels.footerTitleAccent}</em>
       </h2>
       <div className="footer__links">
         {p.email && <a href={`mailto:${p.email}`}>{p.email}</a>}
@@ -16,7 +17,7 @@ export const Footer = () => {
       </div>
       <div className="footer__base">
         <span>© {new Date().getFullYear()} {p.name}</span>
-        <span>All photographs by {p.name}. Please ask before reuse.</span>
+        <span>{fill(labels.footerNote, { name: p.name })}</span>
       </div>
     </footer>
   );

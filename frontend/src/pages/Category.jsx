@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { gsap } from 'gsap';
 import { useContent } from '../lib/content';
 import { coverOf } from '../lib/media';
+import { groupSlug } from '../lib/defaults';
 import { prefersReducedMotion } from '../lib/useSmoothScroll';
 import { StaggerGallery } from '../components/StaggerGallery';
 import { Lightbox } from '../components/Lightbox';
@@ -10,8 +11,8 @@ import { Footer } from '../components/Footer';
 
 export const Category = () => {
   const { slug } = useParams();
-  const { content } = useContent();
-  const cats = content.categories;
+  const { content, labels } = useContent();
+  const cats = content.categories.filter((c) => !c.hidden);
   const idx = cats.findIndex((c) => c.slug === slug);
   const category = cats[idx];
   const next = cats[(idx + 1) % cats.length];
@@ -48,13 +49,16 @@ export const Category = () => {
       <section className="cat-hero">
         <div className="cat-hero__bg"><img src={coverOf(category)} alt="" /></div>
         <div className="cat-hero__inner">
+          {category.group?.trim() && (
+            <Link to={`/group/${groupSlug(category.group)}`} className="cat-hero__group">← {category.group.trim()}</Link>
+          )}
           <p className="eyebrow">{category.kicker}</p>
           <h1 className="cat-hero__title" aria-label={category.title}>
             {[...category.title].map((c, i) => <span className="ch" key={i} aria-hidden="true">{c === ' ' ? ' ' : c}</span>)}
           </h1>
           <div className="cat-hero__meta">
             <p>{category.description}</p>
-            <span>{category.items.length} works</span>
+            <span>{category.items.length} {labels.worksSuffix}</span>
           </div>
         </div>
       </section>
@@ -67,7 +71,7 @@ export const Category = () => {
 
       {next && next !== category && (
         <Link to={`/work/${next.slug}`} className="next-cat">
-          <span className="eyebrow">Next collection</span>
+          <span className="eyebrow">{labels.nextCollection}</span>
           <span className="next-cat__title">{next.title} <span aria-hidden="true">→</span></span>
           <img src={coverOf(next)} alt="" />
         </Link>
